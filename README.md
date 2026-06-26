@@ -30,7 +30,15 @@ Endpoints:
 
 In this demo, `customerId` is the same as `applicationId` (one customer per approved application).
 
-Frontend and Kubernetes are **not implemented yet**.
+## Phase 4A scope
+
+Phase 4A adds a minimal React micro-frontend setup for onboarding:
+
+- `web-shell` — host application with layout, navigation, and routing
+- `mfe-onboarding` — remote micro frontend for application submission and status lookup
+- `shared-ui` — reusable UI components shared by the shell and onboarding MFE
+
+The shell loads onboarding pages via Vite module federation. Spend, rewards, and support micro frontends are planned for a later phase. Kubernetes and authentication are not implemented yet.
 
 ## Event flow
 
@@ -91,6 +99,7 @@ Duplicate `ApplicationSubmitted` messages for the same application id are ignore
 ## Prerequisites
 
 - [.NET SDK 10.0](https://dotnet.microsoft.com/download) (this repo targets **.NET 10**)
+- [Node.js 20+](https://nodejs.org/) and npm for the frontend
 - [Docker](https://www.docker.com/) for local SQL Server and RabbitMQ
 
 Verify your SDK:
@@ -166,6 +175,62 @@ Swagger UI (Development):
 - RewardsService: [http://localhost:5004/swagger](http://localhost:5004/swagger)
 
 On startup, each service creates or migrates its database automatically.
+
+## Run frontend (Phase 4A)
+
+Install frontend dependencies (from the repo root):
+
+```bash
+cd src/frontend
+npm install
+npm run build --workspace=shared-ui
+```
+
+Configure the onboarding MFE to talk to ApplicationService:
+
+```bash
+cp mfe-onboarding/.env.example mfe-onboarding/.env
+```
+
+The default backend URL is `http://localhost:5001` (ApplicationService).
+
+Start the onboarding remote and web shell in separate terminals (onboarding must be running before shell routes load):
+
+```bash
+# Terminal 1 — onboarding remote (port 5174)
+# Uses build --watch + preview so remoteEntry.js is available for module federation
+npm run dev:onboarding
+
+# Terminal 2 — web shell host (port 5173)
+npm run dev:shell
+```
+
+The onboarding remote does **not** use plain `vite dev` — `@originjs/vite-plugin-federation` only generates `remoteEntry.js` at build time. The `dev:onboarding` script builds once, then runs `vite build --watch` and `vite preview` together. Wait for the first build to finish before opening shell routes.
+
+| App | URL | Purpose |
+|-----|-----|---------|
+| web-shell | [http://localhost:5173](http://localhost:5173) | Home, navigation, federated routes |
+| web-shell | [http://localhost:5173/apply](http://localhost:5173/apply) | Submit an application |
+| web-shell | [http://localhost:5173/application-status](http://localhost:5173/application-status) | Look up application status |
+| mfe-onboarding (standalone) | [http://localhost:5174](http://localhost:5174) | Dev/preview onboarding MFE directly |
+
+For status updates after submission, ApplicationService and DecisionEngineService must be running.
+
+Build all frontend apps:
+
+```bash
+cd src/frontend
+npm run build
+```
+
+### Frontend troubleshooting
+
+| Issue | What to check |
+|-------|----------------|
+| Remote not loading | Use `npm run dev:onboarding` (not plain `vite dev`). Wait for the initial build to finish, then open [http://localhost:5174/assets/remoteEntry.js](http://localhost:5174/assets/remoteEntry.js) — it must return JavaScript, not HTML. Refresh the shell page. |
+| Backend URL not configured | Copy `mfe-onboarding/.env.example` to `mfe-onboarding/.env` and set `VITE_API_BASE_URL=http://localhost:5001`. Restart the onboarding dev server. |
+| CORS errors | ApplicationService allows origins `http://localhost:5173` and `http://localhost:5174`. Restart ApplicationService after pulling frontend changes. |
+| Status stays `Submitted` | Start DecisionEngineService so underwriting events are processed. |
 
 ## Run tests
 
@@ -303,6 +368,11 @@ src/backend/
   TapPilot.DecisionEngineService.Tests/
   TapPilot.CardService.Tests/
   TapPilot.RewardsService.Tests/
+src/frontend/
+  package.json
+  shared-ui/
+  mfe-onboarding/
+  web-shell/
 docker-compose.yml
 README.md
 ```
@@ -311,7 +381,7 @@ README.md
 
 Future phases will add:
 
-- React micro frontends
+- `mfe-spend`, `mfe-support`, and additional micro frontends
 - Kubernetes deployment manifests
 
 ## License
