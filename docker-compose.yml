@@ -1,3 +1,13 @@
+# Local development credentials only — not for production use.
+# SQL Server SA password and RabbitMQ guest/guest are demo defaults.
+
+x-backend-env: &backend-env
+  ASPNETCORE_ENVIRONMENT: Development
+  ASPNETCORE_URLS: http://+:8080
+  RabbitMQ__Host: rabbitmq
+  RabbitMQ__Username: guest
+  RabbitMQ__Password: guest
+
 services:
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
@@ -29,6 +39,133 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  application-service:
+    build:
+      context: .
+      dockerfile: src/backend/TapPilot.ApplicationService/Dockerfile
+    container_name: tappilot-application-service
+    environment:
+      <<: *backend-env
+      ConnectionStrings__ApplicationDb: "Server=sqlserver,1433;Database=TapPilotApplications;User Id=sa;Password=YourStrong!Passw0rd;TrustServerCertificate=True;Encrypt=False"
+    ports:
+      - "5001:8080"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  decision-engine-service:
+    build:
+      context: .
+      dockerfile: src/backend/TapPilot.DecisionEngineService/Dockerfile
+    container_name: tappilot-decision-engine-service
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      RabbitMQ__Host: rabbitmq
+      RabbitMQ__Username: guest
+      RabbitMQ__Password: guest
+      ConnectionStrings__DecisionDb: "Server=sqlserver,1433;Database=TapPilotDecisions;User Id=sa;Password=YourStrong!Passw0rd;TrustServerCertificate=True;Encrypt=False"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  card-service:
+    build:
+      context: .
+      dockerfile: src/backend/TapPilot.CardService/Dockerfile
+    container_name: tappilot-card-service
+    environment:
+      <<: *backend-env
+      ConnectionStrings__CardDb: "Server=sqlserver,1433;Database=TapPilotCards;User Id=sa;Password=YourStrong!Passw0rd;TrustServerCertificate=True;Encrypt=False"
+    ports:
+      - "5003:8080"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  rewards-service:
+    build:
+      context: .
+      dockerfile: src/backend/TapPilot.RewardsService/Dockerfile
+    container_name: tappilot-rewards-service
+    environment:
+      <<: *backend-env
+      ConnectionStrings__RewardsDb: "Server=sqlserver,1433;Database=TapPilotRewards;User Id=sa;Password=YourStrong!Passw0rd;TrustServerCertificate=True;Encrypt=False"
+    ports:
+      - "5004:8080"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  audit-service:
+    build:
+      context: .
+      dockerfile: src/backend/TapPilot.AuditService/Dockerfile
+    container_name: tappilot-audit-service
+    environment:
+      <<: *backend-env
+      ConnectionStrings__AuditDb: "Server=sqlserver,1433;Database=TapPilotAudit;User Id=sa;Password=YourStrong!Passw0rd;TrustServerCertificate=True;Encrypt=False"
+    ports:
+      - "5002:8080"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  mfe-onboarding:
+    build:
+      context: .
+      dockerfile: src/frontend/mfe-onboarding/Dockerfile
+      args:
+        VITE_API_BASE_URL: http://localhost:5001
+    container_name: tappilot-mfe-onboarding
+    ports:
+      - "5174:80"
+    restart: unless-stopped
+
+  mfe-spend:
+    build:
+      context: .
+      dockerfile: src/frontend/mfe-spend/Dockerfile
+      args:
+        VITE_CARD_API_BASE_URL: http://localhost:5003
+        VITE_REWARDS_API_BASE_URL: http://localhost:5004
+        VITE_APPLICATION_API_BASE_URL: http://localhost:5001
+    container_name: tappilot-mfe-spend
+    ports:
+      - "5175:80"
+    restart: unless-stopped
+
+  web-shell:
+    build:
+      context: .
+      dockerfile: src/frontend/web-shell/Dockerfile
+      args:
+        VITE_ONBOARDING_REMOTE: http://localhost:5174/assets/remoteEntry.js
+        VITE_SPEND_REMOTE: http://localhost:5175/assets/remoteEntry.js
+    container_name: tappilot-web-shell
+    ports:
+      - "5173:80"
+    depends_on:
+      mfe-onboarding:
+        condition: service_healthy
+      mfe-spend:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   tappilot-sqlserver-data:
