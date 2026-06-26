@@ -15,7 +15,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
             entity.HasKey(application => application.Id);
 
-            entity.Property(application => application.CompanyNumber)
+            entity.Property(application => application.CompanyName)
                 .HasMaxLength(200)
                 .IsRequired();
 

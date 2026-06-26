@@ -16,6 +16,13 @@ var connectionString = builder.Configuration.GetConnectionString("ApplicationDb"
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(connectionString));
 
+builder.AddTapPilotMassTransit(configurator =>
+{
+    configurator.AddConsumer<TapPilot.ApplicationService.Consumers.ApplicationApprovedConsumer>();
+    configurator.AddConsumer<TapPilot.ApplicationService.Consumers.ApplicationRejectedConsumer>();
+    configurator.AddConsumer<TapPilot.ApplicationService.Consumers.ApplicationReferredForManualReviewConsumer>();
+});
+
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<ApplicationDbContext>("database");
 
