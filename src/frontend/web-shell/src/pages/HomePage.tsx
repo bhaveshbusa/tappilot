@@ -1,0 +1,38 @@
+import { Card, PageHeader } from "shared-ui";
+
+export function HomePage() {
+  return (
+    <div>
+      <PageHeader
+        title="Welcome to TapPilot"
+        subtitle="A demo SME fintech platform for credit applications, virtual cards, and cashback rewards."
+      />
+
+      <Card style={{ marginBottom: "1rem" }}>
+        <p style={{ margin: "0 0 1rem" }}>
+          TapPilot is a portfolio learning project built with .NET microservices,
+          event-driven underwriting, and React micro frontends. It does not perform
+          real credit checks or payment processing.
+        </p>
+        <p style={{ margin: 0 }}>
+          Use the navigation above to submit a credit application or check an
+          existing application&apos;s underwriting status.
+        </p>
+      </Card>
+
+      <Card>
+        <h2 style={{ margin: "0 0 0.75rem", fontSize: "1.125rem" }}>
+          Phase 4A scope
+        </h2>
+        <ul style={{ margin: 0, paddingLeft: "1.25rem" }}>
+          <li>Submit SME applications via the Apply page</li>
+          <li>Track underwriting status (Submitted, Approved, Rejected, ManualReview)</li>
+          <li>Micro frontend architecture with web-shell and mfe-onboarding</li>
+        </ul>
+        <p style={{ margin: "1rem 0 0", color: "var(--color-text-muted)", fontSize: "0.875rem" }}>
+          Spend, rewards, and support micro frontends are planned for a later phase.
+        </p>
+      </Card>
+    </div>
+  );
+}

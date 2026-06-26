@@ -35,3 +35,10 @@ Negative:
 - Need idempotency
 - Harder debugging
 - Need audit/correlation IDs
+
+
+## Additional note: consumer endpoint naming
+
+When multiple services consume the same published event, each service must use a distinct receive endpoint/queue name.
+
+Using the same endpoint name causes the services to compete for messages on the same queue. That is useful for scaling multiple instances of the same consumer, but incorrect when different services each need their own copy of an event.
