@@ -1,0 +1,22 @@
+@TapPilot.ApplicationService_HostAddress = http://localhost:5001
+
+POST {{TapPilot.ApplicationService_HostAddress}}/applications
+Content-Type: application/json
+
+{
+  "companyName": "Acme Consulting Ltd",
+  "companyNumber": "12345678",
+  "monthlyRevenue": 30000,
+  "requestedCreditLimit": 5000,
+  "companyAgeMonths": 24
+}
+
+###
+
+GET {{TapPilot.ApplicationService_HostAddress}}/applications/{{applicationId}}
+
+###
+
+GET {{TapPilot.ApplicationService_HostAddress}}/health
+
+###

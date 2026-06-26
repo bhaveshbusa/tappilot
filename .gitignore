@@ -26,6 +26,8 @@ build/
 secrets.*
 *.pfx
 *.key
+appsettings.*.local.json
+appsettings.Local.json
 
 # Local planning / AI prompts
 prompts/

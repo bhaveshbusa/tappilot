@@ -1,180 +1,92 @@
 # TapPilot
 
-TapPilot is a portfolio project that demonstrates a small-business fintech platform using .NET, microservices, event-driven architecture, Kubernetes and React micro frontends.
+TapPilot is a public portfolio project that demonstrates a small-business fintech platform built with C# / .NET, ASP.NET Core APIs, SQL Server, and (in later phases) microservices, event-driven messaging, React micro frontends, and Kubernetes.
 
-The product scenario is inspired by SME finance platforms:
+This is a **demo and learning platform**, not a real credit or lending product. It does not perform real underwriting, credit checks, or payment processing.
 
-> Business application → automated decision → virtual card → spend → rewards → support → audit trail
+## Phase 1 scope
 
-This project is not a real lending product and does not perform real credit decisions. It is a technical learning and portfolio project.
+Phase 1 implements the initial backend foundation:
 
----
+- `TapPilot.Contracts` — shared request/response contracts
+- `TapPilot.ServiceDefaults` — shared ASP.NET Core defaults (health checks)
+- `TapPilot.ApplicationService` — ASP.NET Core API with EF Core and SQL Server
 
-## Why I built this
+Endpoints:
 
-I built TapPilot to refresh and demonstrate:
+- `POST /applications` — submit a new SME application
+- `GET /applications/{id}` — retrieve an application by id
+- `GET /health` — service health check
 
-- C# / .NET backend engineering
-- Microservice decomposition
-- Event-driven workflows
-- MassTransit and brokered messaging
-- SQL-backed service ownership
-- Fintech-style auditability and idempotency
-- React + TypeScript micro frontends
-- Kubernetes deployment concepts
+Messaging, additional microservices, frontend, and Kubernetes are planned for later phases and are **not implemented yet**. RabbitMQ is included in `docker-compose.yml` so it is ready for Phase 2.
 
----
+## Prerequisites
 
-## Business flow
+- [.NET SDK 10.0](https://dotnet.microsoft.com/download) (this repo targets **.NET 10**)
+- [Docker](https://www.docker.com/) for local SQL Server and RabbitMQ
 
-```text
-1. SME submits application
-2. ApplicationSubmitted event is published
-3. DecisionEngine evaluates simple underwriting rules
-4. Application is approved, rejected, or sent to manual review
-5. Approved customers receive a virtual card
-6. Transactions can be simulated
-7. RewardsService posts 1% cashback
-8. AuditService stores a timeline of important events
+Verify your SDK:
+
+```bash
+dotnet --version
 ```
 
----
+## Setup
 
-## Architecture
+Clone the repository and restore dependencies:
 
-```text
-React Shell
-  ├── Onboarding Micro Frontend
-  ├── Spend & Rewards Micro Frontend
-  └── Support Micro Frontend
-
-Backend Services
-  ├── ApplicationService
-  ├── DecisionEngineService
-  ├── CardService
-  ├── RewardsService
-  ├── SupportService
-  └── AuditService
-
-Infrastructure
-  ├── SQL Server
-  ├── RabbitMQ
-  ├── Docker
-  └── Kubernetes manifests
+```bash
+git clone <your-repo-url>
+cd tappilot
+dotnet restore src/backend/TapPilot.sln
 ```
 
----
+## Start local infrastructure
 
-## Tech stack
-
-| Area | Technology |
-|---|---|
-| Backend | C#, ASP.NET Core |
-| Data | SQL Server, EF Core |
-| Messaging | MassTransit, RabbitMQ |
-| Frontend | React, TypeScript, Vite |
-| Micro frontends | Module federation |
-| Containers | Docker |
-| Orchestration | Kubernetes |
-| Observability | Health checks, structured logs, optional OpenTelemetry |
-
----
-
-## Services
-
-### ApplicationService
-
-Owns SME applications.
-
-### DecisionEngineService
-
-Applies simple underwriting rules and emits decision events.
-
-### CardService
-
-Creates virtual cards and captures simulated transactions.
-
-### RewardsService
-
-Calculates and stores cashback rewards.
-
-### SupportService
-
-Handles support tickets and customer timeline features.
-
-### AuditService
-
-Stores audit records for important domain events.
-
----
-
-## Event flow
-
-```text
-ApplicationSubmitted
-  -> ApplicationApproved / ApplicationRejected / ApplicationReferredForManualReview
-  -> CardCreated
-  -> TransactionCaptured
-  -> RewardPosted
-```
-
----
-
-## Important engineering concepts demonstrated
-
-## Service boundaries
-
-Each service owns its own data and behaviour.
-
-## Event-driven architecture
-
-Services communicate through events rather than direct database access.
-
-## Idempotency
-
-Duplicate messages should not create duplicate decisions, cards or rewards.
-
-## Auditability
-
-Important domain events are recorded for traceability.
-
-## Micro frontends
-
-The frontend is split into independently owned apps loaded by a shell.
-
-## Kubernetes
-
-Each service can be deployed independently using Kubernetes manifests.
-
----
-
-## Running locally
-
-Start dependencies:
+Start SQL Server and RabbitMQ:
 
 ```bash
 docker compose up -d
 ```
 
-Run backend services:
+Services:
+
+| Service    | Purpose                          | Port(s)              |
+|------------|----------------------------------|----------------------|
+| SQL Server | ApplicationService database      | `1433`               |
+| RabbitMQ   | Reserved for Phase 2 messaging   | `5672`, `15672` (UI) |
+
+RabbitMQ management UI: [http://localhost:15672](http://localhost:15672) (default credentials: `guest` / `guest`).
+
+Wait until SQL Server is healthy before running the API:
+
+```bash
+docker compose ps
+```
+
+## Build and run the API
+
+Build the solution:
+
+```bash
+dotnet build src/backend/TapPilot.sln
+```
+
+Run ApplicationService:
 
 ```bash
 dotnet run --project src/backend/TapPilot.ApplicationService
-dotnet run --project src/backend/TapPilot.DecisionEngineService
-dotnet run --project src/backend/TapPilot.AuditService
 ```
 
-Run frontend:
+The API listens on [http://localhost:5001](http://localhost:5001).
 
-```bash
-cd src/frontend/web-shell
-npm install
-npm run dev
-```
+Swagger UI (Development): [http://localhost:5001/swagger](http://localhost:5001/swagger)
 
----
+On startup, EF Core applies database migrations automatically.
 
-## Example application request
+## Example requests
+
+Submit an application:
 
 ```bash
 curl -X POST http://localhost:5001/applications \
@@ -188,41 +100,48 @@ curl -X POST http://localhost:5001/applications \
   }'
 ```
 
----
+Example response:
 
-## Architecture trade-offs
+```json
+{
+  "applicationId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+  "status": "Submitted"
+}
+```
 
-In a real early-stage product, I would likely begin with a modular monolith and extract services only when team boundaries, deployment independence or scaling pressures justify it.
+Get an application by id:
 
-For this project, I deliberately used microservices to practise:
+```bash
+curl http://localhost:5001/applications/3fa85f64-5717-4562-b3fc-2c963f66afa6
+```
 
-- Service ownership
-- Event-driven workflows
-- Message idempotency
-- Independent deployment
-- Kubernetes service deployment
+Health check:
 
----
+```bash
+curl http://localhost:5001/health
+```
 
-## Limitations
+## Solution structure
 
-- Demo underwriting rules only
-- No real credit checks
-- No real payment or card issuing integration
-- No production authentication
-- Simplified local infrastructure
-- RabbitMQ used locally instead of Azure Service Bus in the first version
+```text
+src/backend/
+  TapPilot.sln
+  TapPilot.Contracts/
+  TapPilot.ServiceDefaults/
+  TapPilot.ApplicationService/
+docker-compose.yml
+README.md
+```
 
----
+## Roadmap
 
-## Future improvements
+Future phases will add:
 
-- Azure Service Bus
-- Azure SQL
-- AKS deployment
-- Authentication and authorization
-- OpenTelemetry dashboards
-- Contract testing
-- Rule versioning
-- Blue/green deployments
-- CI/CD with GitHub Actions
+- MassTransit / RabbitMQ event publishing
+- DecisionEngine, Card, Rewards, Support, and Audit services
+- React micro frontends
+- Kubernetes deployment manifests
+
+## License
+
+Portfolio / learning project.
