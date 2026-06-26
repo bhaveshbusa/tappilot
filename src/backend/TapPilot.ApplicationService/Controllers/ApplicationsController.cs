@@ -1,14 +1,18 @@
+using MassTransit;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TapPilot.ApplicationService.Data;
 using TapPilot.ApplicationService.Domain;
 using TapPilot.Contracts;
+using TapPilot.Contracts.Events;
 
 namespace TapPilot.ApplicationService.Controllers;
 
 [ApiController]
 [Route("applications")]
-public sealed class ApplicationsController(ApplicationDbContext dbContext) : ControllerBase
+public sealed class ApplicationsController(
+    ApplicationDbContext dbContext,
+    IPublishEndpoint publishEndpoint) : ControllerBase
 {
     [HttpPost]
     [ProducesResponseType(typeof(CreateApplicationResponse), StatusCodes.Status201Created)]
@@ -23,6 +27,7 @@ public sealed class ApplicationsController(ApplicationDbContext dbContext) : Con
         }
 
         var now = DateTime.UtcNow;
+        var correlationId = Guid.NewGuid();
         var application = new Application
         {
             Id = Guid.NewGuid(),
@@ -38,6 +43,18 @@ public sealed class ApplicationsController(ApplicationDbContext dbContext) : Con
 
         dbContext.Applications.Add(application);
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        await publishEndpoint.Publish(new ApplicationSubmitted
+        {
+            ApplicationId = application.Id,
+            CorrelationId = correlationId,
+            CompanyName = application.CompanyName,
+            CompanyNumber = application.CompanyNumber,
+            MonthlyRevenue = application.MonthlyRevenue,
+            RequestedCreditLimit = application.RequestedCreditLimit,
+            CompanyAgeMonths = application.CompanyAgeMonths,
+            SubmittedAt = now
+        }, cancellationToken);
 
         var response = new CreateApplicationResponse
         {
