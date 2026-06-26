@@ -34,6 +34,14 @@ export function ShellLayout() {
             >
               Application Status
             </NavLink>
+            <NavLink
+              to="/spend"
+              className={({ isActive }) =>
+                isActive ? "shell__nav-link shell__nav-link--active" : "shell__nav-link"
+              }
+            >
+              Spend &amp; Rewards
+            </NavLink>
           </nav>
         </div>
       </header>

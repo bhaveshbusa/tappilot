@@ -38,7 +38,16 @@ Phase 4A adds a minimal React micro-frontend setup for onboarding:
 - `mfe-onboarding` — remote micro frontend for application submission and status lookup
 - `shared-ui` — reusable UI components shared by the shell and onboarding MFE
 
-The shell loads onboarding pages via Vite module federation. Spend, rewards, and support micro frontends are planned for a later phase. Kubernetes and authentication are not implemented yet.
+The shell loads onboarding pages via Vite module federation. Kubernetes and authentication are not implemented yet.
+
+## Phase 4B scope
+
+Phase 4B adds the Spend & Rewards micro frontend:
+
+- `mfe-spend` — remote micro frontend for card lookup, transaction simulation, and rewards ledger
+- `web-shell` — loads both onboarding and spend remotes; navigation includes Spend & Rewards (`/spend`)
+
+See [docs/micro-frontends.md](docs/micro-frontends.md) for architecture details.
 
 ## Event flow
 
@@ -176,7 +185,7 @@ Swagger UI (Development):
 
 On startup, each service creates or migrates its database automatically.
 
-## Run frontend (Phase 4A)
+## Run frontend (Phase 4A / 4B)
 
 Install frontend dependencies (from the repo root):
 
@@ -186,35 +195,43 @@ npm install
 npm run build --workspace=shared-ui
 ```
 
-Configure the onboarding MFE to talk to ApplicationService:
+Configure environment files:
 
 ```bash
 cp mfe-onboarding/.env.example mfe-onboarding/.env
+cp mfe-spend/.env.example mfe-spend/.env
 ```
 
-The default backend URL is `http://localhost:5001` (ApplicationService).
+Default backend URLs:
 
-Start the onboarding remote and web shell in separate terminals (onboarding must be running before shell routes load):
+- Onboarding → ApplicationService: `http://localhost:5001`
+- Spend → CardService: `http://localhost:5003`, RewardsService: `http://localhost:5004`
+
+Start remotes and the web shell in separate terminals. Remotes must be running before shell routes load:
 
 ```bash
 # Terminal 1 — onboarding remote (port 5174)
-# Uses build --watch + preview so remoteEntry.js is available for module federation
 npm run dev:onboarding
 
-# Terminal 2 — web shell host (port 5173)
+# Terminal 2 — spend remote (port 5175)
+npm run dev:spend
+
+# Terminal 3 — web shell host (port 5173)
 npm run dev:shell
 ```
 
-The onboarding remote does **not** use plain `vite dev` — `@originjs/vite-plugin-federation` only generates `remoteEntry.js` at build time. The `dev:onboarding` script builds once, then runs `vite build --watch` and `vite preview` together. Wait for the first build to finish before opening shell routes.
+Remotes use **build/watch + preview** — `@originjs/vite-plugin-federation` only generates `remoteEntry.js` at build time. Wait for each remote's first build to finish before opening shell routes. The shell can use the normal Vite dev server.
 
 | App | URL | Purpose |
 |-----|-----|---------|
 | web-shell | [http://localhost:5173](http://localhost:5173) | Home, navigation, federated routes |
 | web-shell | [http://localhost:5173/apply](http://localhost:5173/apply) | Submit an application |
 | web-shell | [http://localhost:5173/application-status](http://localhost:5173/application-status) | Look up application status |
+| web-shell | [http://localhost:5173/spend](http://localhost:5173/spend) | Cards, simulate spend, rewards ledger |
 | mfe-onboarding (standalone) | [http://localhost:5174](http://localhost:5174) | Dev/preview onboarding MFE directly |
+| mfe-spend (standalone) | [http://localhost:5175](http://localhost:5175) | Dev/preview spend MFE directly |
 
-For status updates after submission, ApplicationService and DecisionEngineService must be running.
+For status updates after submission, ApplicationService and DecisionEngineService must be running. For cards and rewards, CardService and RewardsService must also be running.
 
 Build all frontend apps:
 
@@ -227,10 +244,11 @@ npm run build
 
 | Issue | What to check |
 |-------|----------------|
-| Remote not loading | Use `npm run dev:onboarding` (not plain `vite dev`). Wait for the initial build to finish, then open [http://localhost:5174/assets/remoteEntry.js](http://localhost:5174/assets/remoteEntry.js) — it must return JavaScript, not HTML. Refresh the shell page. |
-| Backend URL not configured | Copy `mfe-onboarding/.env.example` to `mfe-onboarding/.env` and set `VITE_API_BASE_URL=http://localhost:5001`. Restart the onboarding dev server. |
-| CORS errors | ApplicationService allows origins `http://localhost:5173` and `http://localhost:5174`. Restart ApplicationService after pulling frontend changes. |
+| Remote not loading | Use `npm run dev:onboarding` / `npm run dev:spend` (not plain `vite dev`). Wait for the initial build, then verify remote entry URLs return JavaScript, not HTML: [5174/assets/remoteEntry.js](http://localhost:5174/assets/remoteEntry.js), [5175/assets/remoteEntry.js](http://localhost:5175/assets/remoteEntry.js). Refresh the shell page. |
+| Backend URL not configured | Copy each MFE's `.env.example` to `.env`. Restart the affected dev server. |
+| CORS errors | ApplicationService, CardService, and RewardsService allow origins `http://localhost:5173`, `5174`, and `5175`. Restart backend services after pulling frontend changes. |
 | Status stays `Submitted` | Start DecisionEngineService so underwriting events are processed. |
+| No cards or rewards | Ensure the application was approved and CardService / RewardsService are running. Wait a few seconds after approval or transaction simulation for event processing. |
 
 ## Run tests
 
@@ -372,7 +390,10 @@ src/frontend/
   package.json
   shared-ui/
   mfe-onboarding/
+  mfe-spend/
   web-shell/
+docs/
+  micro-frontends.md
 docker-compose.yml
 README.md
 ```
@@ -381,7 +402,7 @@ README.md
 
 Future phases will add:
 
-- `mfe-spend`, `mfe-support`, and additional micro frontends
+- `mfe-support` and additional micro frontends
 - Kubernetes deployment manifests
 
 ## License
