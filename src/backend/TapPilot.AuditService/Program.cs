@@ -26,6 +26,9 @@ builder.AddTapPilotMassTransit(configurator =>
     configurator.AddConsumer<ApplicationApprovedAuditConsumer>();
     configurator.AddConsumer<ApplicationRejectedAuditConsumer>();
     configurator.AddConsumer<ApplicationReferredForManualReviewAuditConsumer>();
+    configurator.AddConsumer<CardCreatedAuditConsumer>();
+    configurator.AddConsumer<TransactionCapturedAuditConsumer>();
+    configurator.AddConsumer<RewardPostedAuditConsumer>();
 });
 
 builder.Services.AddHealthChecks()

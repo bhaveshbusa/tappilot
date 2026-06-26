@@ -1,0 +1,6 @@
+@TapPilot.RewardsService_HostAddress = http://localhost:5097
+
+GET {{TapPilot.RewardsService_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

@@ -18,9 +18,12 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 
 builder.AddTapPilotMassTransit(configurator =>
 {
-    configurator.AddConsumer<TapPilot.ApplicationService.Consumers.ApplicationApprovedConsumer>();
-    configurator.AddConsumer<TapPilot.ApplicationService.Consumers.ApplicationRejectedConsumer>();
-    configurator.AddConsumer<TapPilot.ApplicationService.Consumers.ApplicationReferredForManualReviewConsumer>();
+    configurator.AddConsumer<TapPilot.ApplicationService.Consumers.ApplicationApprovedConsumer>()
+        .Endpoint(e => e.Name = "application-service-application-approved");
+    configurator.AddConsumer<TapPilot.ApplicationService.Consumers.ApplicationRejectedConsumer>()
+        .Endpoint(e => e.Name = "application-service-application-rejected");
+    configurator.AddConsumer<TapPilot.ApplicationService.Consumers.ApplicationReferredForManualReviewConsumer>()
+        .Endpoint(e => e.Name = "application-service-application-manual-review");
 });
 
 builder.Services.AddHealthChecks()

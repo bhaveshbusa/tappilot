@@ -1,0 +1,6 @@
+@TapPilot.CardService_HostAddress = http://localhost:5201
+
+GET {{TapPilot.CardService_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
