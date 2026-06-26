@@ -4,14 +4,17 @@
   "workspaces": [
     "shared-ui",
     "mfe-onboarding",
+    "mfe-spend",
     "web-shell"
   ],
   "scripts": {
     "dev:shell": "npm run dev --workspace=web-shell",
     "dev:onboarding": "npm run dev --workspace=mfe-onboarding",
-    "build": "npm run build --workspace=shared-ui && npm run build --workspace=mfe-onboarding && npm run build --workspace=web-shell",
+    "dev:spend": "npm run dev --workspace=mfe-spend",
+    "build": "npm run build --workspace=shared-ui && npm run build --workspace=mfe-onboarding && npm run build --workspace=mfe-spend && npm run build --workspace=web-shell",
     "build:shared-ui": "npm run build --workspace=shared-ui",
     "build:onboarding": "npm run build --workspace=mfe-onboarding",
+    "build:spend": "npm run build --workspace=mfe-spend",
     "build:shell": "npm run build --workspace=web-shell"
   }
 }

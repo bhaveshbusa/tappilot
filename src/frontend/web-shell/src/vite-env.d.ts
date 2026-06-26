@@ -2,6 +2,7 @@
 
 interface ImportMetaEnv {
   readonly VITE_ONBOARDING_REMOTE?: string;
+  readonly VITE_SPEND_REMOTE?: string;
 }
 
 interface ImportMeta {
@@ -18,4 +19,10 @@ declare module "onboarding/ApplicationStatusPage" {
   import type { ComponentType } from "react";
   const ApplicationStatusPage: ComponentType;
   export default ApplicationStatusPage;
+}
+
+declare module "spend/SpendPage" {
+  import type { ComponentType } from "react";
+  const SpendPage: ComponentType;
+  export default SpendPage;
 }

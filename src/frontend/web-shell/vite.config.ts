@@ -7,6 +7,8 @@ export default defineConfig(({ mode }) => {
   const onboardingRemote =
     env.VITE_ONBOARDING_REMOTE ??
     "http://localhost:5174/assets/remoteEntry.js";
+  const spendRemote =
+    env.VITE_SPEND_REMOTE ?? "http://localhost:5175/assets/remoteEntry.js";
 
   return {
     plugins: [
@@ -15,6 +17,7 @@ export default defineConfig(({ mode }) => {
         name: "shell",
         remotes: {
           onboarding: onboardingRemote,
+          spend: spendRemote,
         },
         shared: ["react", "react-dom", "react-router-dom"],
       }),

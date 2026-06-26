@@ -9,6 +9,7 @@ const ApplyPage = lazy(() => import("onboarding/ApplyPage"));
 const ApplicationStatusPage = lazy(
   () => import("onboarding/ApplicationStatusPage"),
 );
+const SpendPage = lazy(() => import("spend/SpendPage"));
 
 function RemoteRoute({
   remoteName,
@@ -52,6 +53,14 @@ export function App() {
           element={
             <RemoteRoute remoteName="onboarding (Status)">
               <ApplicationStatusPage />
+            </RemoteRoute>
+          }
+        />
+        <Route
+          path="/spend"
+          element={
+            <RemoteRoute remoteName="spend">
+              <SpendPage />
             </RemoteRoute>
           }
         />

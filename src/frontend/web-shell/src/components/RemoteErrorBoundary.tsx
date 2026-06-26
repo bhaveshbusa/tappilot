@@ -34,7 +34,7 @@ export class RemoteErrorBoundary extends Component<Props, State> {
       return (
         <ErrorState
           title={`Unable to load ${remote}`}
-          message={`The ${remote} could not be loaded. Make sure mfe-onboarding is running on port 5174, then refresh the page. (${this.state.message})`}
+          message={`The ${remote} could not be loaded. Make sure the remote MFE is running (onboarding on port 5174, spend on port 5175), then refresh the page. (${this.state.message})`}
         />
       );
     }

@@ -1,0 +1,42 @@
+.standalone {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.standalone__header {
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+  padding: 0.75rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.standalone__brand {
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.standalone__nav {
+  display: flex;
+  gap: 1rem;
+}
+
+.standalone__nav a {
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.standalone__nav a:hover {
+  text-decoration: underline;
+}
+
+.standalone__main {
+  flex: 1;
+  max-width: 960px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+}
