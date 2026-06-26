@@ -49,6 +49,16 @@ Phase 4B adds the Spend & Rewards micro frontend:
 
 See [docs/micro-frontends.md](docs/micro-frontends.md) for architecture details.
 
+## Phase 5A scope
+
+Phase 5A dockerises all backend services and frontend apps so the full system can run from Docker Compose:
+
+- Dockerfiles for ApplicationService, DecisionEngineService, CardService, RewardsService, and AuditService
+- Dockerfiles for web-shell, mfe-onboarding, and mfe-spend (nginx-served static builds)
+- `docker-compose.yml` runs SQL Server, RabbitMQ, all backend services, and all frontend apps together
+
+Kubernetes, Azure deployment, and authentication are not implemented yet.
+
 ## Event flow
 
 ```mermaid
@@ -129,10 +139,10 @@ dotnet restore src/backend/TapPilot.sln
 
 ## Start local infrastructure
 
-Start SQL Server and RabbitMQ:
+For the **local .NET + npm dev workflow**, start only SQL Server and RabbitMQ:
 
 ```bash
-docker compose up -d
+docker compose up -d sqlserver rabbitmq
 ```
 
 Services:
@@ -144,13 +154,101 @@ Services:
 
 RabbitMQ management UI: [http://localhost:15672](http://localhost:15672) (default credentials: `guest` / `guest`).
 
+> **Security note:** The SQL Server SA password (`YourStrong!Passw0rd`) and RabbitMQ `guest` credentials are for **local development only**. Do not use them in production.
+
 Wait until containers are healthy:
 
 ```bash
 docker compose ps
 ```
 
-## Build and run services
+## Run with Docker Compose (full stack)
+
+To run the entire TapPilot stack in containers (backend APIs, frontend shell, and MFE remotes):
+
+```bash
+docker compose up -d --build
+```
+
+This builds and starts all services. First startup may take a few minutes while SQL Server becomes healthy and backend services run database migrations.
+
+| Service | URL | Purpose |
+|---------|-----|---------|
+| web-shell | [http://localhost:5173](http://localhost:5173) | Host app with federated routes |
+| mfe-onboarding | [http://localhost:5174](http://localhost:5174) | Onboarding remote (standalone) |
+| mfe-spend | [http://localhost:5175](http://localhost:5175) | Spend remote (standalone) |
+| ApplicationService | [http://localhost:5001](http://localhost:5001) | Applications API |
+| AuditService | [http://localhost:5002](http://localhost:5002) | Audit API |
+| CardService | [http://localhost:5003](http://localhost:5003) | Cards and transactions API |
+| RewardsService | [http://localhost:5004](http://localhost:5004) | Rewards API |
+| RabbitMQ UI | [http://localhost:15672](http://localhost:15672) | Message broker management |
+
+Swagger UI (Development):
+
+- ApplicationService: [http://localhost:5001/swagger](http://localhost:5001/swagger)
+- AuditService: [http://localhost:5002/swagger](http://localhost:5002/swagger)
+- CardService: [http://localhost:5003/swagger](http://localhost:5003/swagger)
+- RewardsService: [http://localhost:5004/swagger](http://localhost:5004/swagger)
+
+DecisionEngineService runs as a background worker (no HTTP port).
+
+### Rebuild Docker images
+
+Rebuild all images after code changes:
+
+```bash
+docker compose build
+```
+
+Rebuild and restart a single service:
+
+```bash
+docker compose build application-service
+docker compose up -d application-service
+```
+
+Force a clean rebuild (no cache):
+
+```bash
+docker compose build --no-cache
+```
+
+### Docker debugging commands
+
+Check container status:
+
+```bash
+docker compose ps
+```
+
+Follow logs for one service:
+
+```bash
+docker compose logs -f web-shell
+docker compose logs -f application-service
+docker compose logs -f decision-engine-service
+```
+
+Stop and remove containers (keeps volumes):
+
+```bash
+docker compose down
+```
+
+Stop and remove containers **and** volumes (fresh databases):
+
+```bash
+docker compose down -v
+```
+
+### Docker networking notes
+
+- Backend services connect to SQL Server and RabbitMQ using Docker Compose service names (`sqlserver`, `rabbitmq`), not `localhost`.
+- Frontend apps call backend APIs using browser-reachable URLs baked in at image build time (defaults: `http://localhost:5001`–`5004`).
+- Module federation remote entry URLs are also browser-reachable (`http://localhost:5174/assets/remoteEntry.js`, `http://localhost:5175/assets/remoteEntry.js`).
+- Local non-Docker dev (`npm run dev:shell`, etc.) is unchanged — use `.env` files as before.
+
+## Build and run services (local .NET)
 
 Build the solution:
 
@@ -395,6 +493,9 @@ src/frontend/
 docs/
   micro-frontends.md
 docker-compose.yml
+.dockerignore
+src/backend/*/Dockerfile
+src/frontend/*/Dockerfile
 README.md
 ```
 
@@ -404,6 +505,19 @@ Future phases will add:
 
 - `mfe-support` and additional micro frontends
 - Kubernetes deployment manifests
+- Azure deployment
+
+
+## Known limitations of the Docker setup
+
+This Docker Compose setup is intended for local development and portfolio demonstration only.
+
+- Frontend configuration is currently build-time configuration. API base URLs and micro-frontend remote URLs are injected during the Vite build, so changing hostnames or ports requires rebuilding the frontend images.
+- Worker services such as `DecisionEngineService` do not yet expose HTTP health endpoints. Docker Compose checks infrastructure health, but deeper worker health checks would be needed for Kubernetes/production.
+- The Docker stack and local development stack use the same default ports, so they should not be run at the same time.
+- SQL Server and RabbitMQ credentials are local development credentials only.
+- CORS is configured for local frontend origins only.
+- APIs run with `ASPNETCORE_ENVIRONMENT=Development` in Docker Compose so Swagger remains available for debugging.
 
 ## License
 
