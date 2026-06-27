@@ -2,6 +2,38 @@
 
 TapPilot's frontend uses a **shell + remotes** architecture with [Vite module federation](https://github.com/originjs/vite-plugin-federation) (`@originjs/vite-plugin-federation`).
 
+## Composition diagram
+
+```mermaid
+flowchart TB
+    subgraph Shell["web-shell (host) :5173"]
+        Layout["ShellLayout<br/>nav + outlet"]
+        Router["React Router"]
+        Layout --> Router
+    end
+
+    subgraph Remotes["Federated remotes"]
+        OB["mfe-onboarding :5174"]
+        SP["mfe-spend :5175"]
+    end
+
+    subgraph Shared["shared-ui"]
+        UI["Button, Card, PageHeader, TextInput, …"]
+    end
+
+    Router -->|"lazy import onboarding/ApplyPage"| OB
+    Router -->|"lazy import onboarding/ApplicationStatusPage"| OB
+    Router -->|"lazy import spend/SpendPage"| SP
+
+    OB --> UI
+    SP --> UI
+
+    OB --> AppAPI["ApplicationService"]
+    SP --> CardAPI["CardService"]
+    SP --> RewardsAPI["RewardsService"]
+    SP --> AppAPI
+```
+
 ## Applications
 
 | Package | Role | Dev port |
@@ -9,28 +41,29 @@ TapPilot's frontend uses a **shell + remotes** architecture with [Vite module fe
 | `web-shell` | Host: layout, navigation, routing, lazy-loads remotes | 5173 |
 | `mfe-onboarding` | Remote: application submission and status lookup | 5174 |
 | `mfe-spend` | Remote: card lookup, transaction simulation, rewards ledger | 5175 |
-| `shared-ui` | Shared React components (Button, Card, PageHeader, etc.) | — |
+| `shared-ui` | Shared React components | — |
 
-`mfe-support` is planned for a later phase and is not implemented yet.
+`mfe-support` is **not implemented**.
+
+## Routes
+
+| Shell route | Remote module | Component |
+|-------------|---------------|-----------|
+| `/apply` | `onboarding/ApplyPage` | Credit application form |
+| `/application-status` | `onboarding/ApplicationStatusPage` | Status lookup by ID |
+| `/spend` | `spend/SpendPage` | Cards, simulate spend, rewards |
+
+Each federated route is wrapped in `RemoteErrorBoundary` and React `Suspense`. If a remote fails to load, the shell stays up and shows an error message.
 
 ## How federation works
 
-1. Each remote MFE builds a `remoteEntry.js` bundle that exposes page components.
-2. `web-shell` declares remotes in `vite.config.ts` and imports them at runtime, for example `import("onboarding/ApplyPage")` and `import("spend/SpendPage")`.
+1. Each remote builds a `remoteEntry.js` bundle that exposes page components.
+2. `web-shell` declares remotes in `vite.config.ts` and imports them at runtime, e.g. `import("onboarding/ApplyPage")`.
 3. React, React DOM, and React Router are shared singletons across shell and remotes.
-
-## Remotes loaded by the shell
-
-The shell currently loads **two remotes**:
-
-- **onboarding** — exposes `ApplyPage` and `ApplicationStatusPage` (routes `/apply`, `/application-status`)
-- **spend** — exposes `SpendPage` (route `/spend`)
-
-Each federated route is wrapped in a `RemoteErrorBoundary` and React `Suspense`. If a remote fails to load (for example the preview server is not running), the shell stays up and shows an error message instead of crashing.
 
 ## Development workflow
 
-Remotes do **not** use plain `vite dev`. The federation plugin only emits `remoteEntry.js` at build time. Each remote uses:
+Remotes do **not** use plain `vite dev`. The federation plugin only emits `remoteEntry.js` at **build time**:
 
 ```bash
 vite build && concurrently "vite build --watch" "vite preview"
@@ -61,11 +94,29 @@ Verify remote entry URLs return JavaScript (not HTML):
 
 Copy each app's `.env.example` to `.env` before running locally.
 
+In Docker and Kubernetes, these values are **build args** on the frontend Dockerfiles — changing URLs requires rebuilding images.
+
 ## Standalone mode
 
-Each remote can also run standalone for focused development:
+Each remote can run standalone for focused development:
 
 - Onboarding: [http://localhost:5174](http://localhost:5174)
 - Spend & Rewards: [http://localhost:5175](http://localhost:5175)
 
 Standalone mode includes its own minimal layout; federated mode renders inside the shell chrome.
+
+## Troubleshooting
+
+| Issue | What to check |
+|-------|---------------|
+| Remote not loading | Use `npm run dev:onboarding` / `npm run dev:spend` (not plain `vite dev`). Wait for initial build. Verify `remoteEntry.js` URLs. |
+| Backend URL not configured | Copy `.env.example` to `.env`. Restart dev server. |
+| CORS errors | Backend allows origins `5173`, `5174`, `5175`. Restart backend after changes. |
+| Status stays Submitted | DecisionEngineService must be running. |
+| No cards or rewards | Application must be approved; CardService and RewardsService must be running. |
+
+## Related
+
+- [ADR 0003 — Micro frontends](../adr/0003-micro-frontends.md)
+- [Docker](docker.md) — frontend image build args
+- [Known limitations](known-limitations.md) — build-time config constraint
