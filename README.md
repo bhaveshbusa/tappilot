@@ -57,7 +57,20 @@ Phase 5A dockerises all backend services and frontend apps so the full system ca
 - Dockerfiles for web-shell, mfe-onboarding, and mfe-spend (nginx-served static builds)
 - `docker-compose.yml` runs SQL Server, RabbitMQ, all backend services, and all frontend apps together
 
-Kubernetes, Azure deployment, and authentication are not implemented yet.
+Azure deployment and authentication are not implemented yet.
+
+## Phase 5B scope
+
+Phase 5B adds plain Kubernetes manifests under `deploy/k8s/` for running the full stack on **local Colima/k3s**:
+
+- Namespace, ConfigMap, and secrets example for local dev credentials
+- SQL Server and RabbitMQ Deployments (ClusterIP; ephemeral `emptyDir` data)
+- Deployments and Services for all backend APIs, the decision worker, and frontend apps
+- Traefik Ingress for optional localhost access (port-forward is recommended for frontends)
+
+See [deploy/k8s/README.md](deploy/k8s/README.md) for build, apply, and troubleshooting steps.
+
+Helm, Azure/AKS, and CI/CD are not implemented yet.
 
 ## Event flow
 
@@ -247,6 +260,64 @@ docker compose down -v
 - Frontend apps call backend APIs using browser-reachable URLs baked in at image build time (defaults: `http://localhost:5001`–`5004`).
 - Module federation remote entry URLs are also browser-reachable (`http://localhost:5174/assets/remoteEntry.js`, `http://localhost:5175/assets/remoteEntry.js`).
 - Local non-Docker dev (`npm run dev:shell`, etc.) is unchanged — use `.env` files as before.
+
+## Run with local Kubernetes (Colima + k3s)
+
+Phase 5B manifests deploy the same TapPilot stack to a local k3s cluster. This is a **learning setup**, not production infrastructure.
+
+**Quick start** (details in [deploy/k8s/README.md](deploy/k8s/README.md)):
+
+```bash
+# Colima with k3s
+colima start --kubernetes --cpu 4 --memory 8
+
+# Build images (same as Docker Compose — k3s uses them directly with Colima Docker runtime)
+docker compose build
+
+# Verify images are visible inside Colima (optional)
+colima ssh -- docker images | grep tappilot
+
+# Secrets + manifests (apply secrets.yaml, not secrets.example.yaml)
+cp deploy/k8s/secrets.example.yaml deploy/k8s/secrets.yaml
+kubectl apply -f deploy/k8s/namespace.yaml \
+  -f deploy/k8s/configmaps.yaml \
+  -f deploy/k8s/secrets.yaml \
+  -f deploy/k8s/sqlserver.yaml \
+  -f deploy/k8s/rabbitmq.yaml \
+  -f deploy/k8s/application-service.yaml \
+  -f deploy/k8s/decision-engine-service.yaml \
+  -f deploy/k8s/card-service.yaml \
+  -f deploy/k8s/rewards-service.yaml \
+  -f deploy/k8s/audit-service.yaml \
+  -f deploy/k8s/web-shell.yaml \
+  -f deploy/k8s/mfe-onboarding.yaml \
+  -f deploy/k8s/mfe-spend.yaml \
+  -f deploy/k8s/ingress.yaml
+
+# Status
+kubectl get pods -n tappilot
+
+# Recommended access: port-forward (matches baked-in frontend URLs)
+kubectl port-forward -n tappilot svc/web-shell 5173:80
+kubectl port-forward -n tappilot svc/mfe-onboarding 5174:80
+kubectl port-forward -n tappilot svc/mfe-spend 5175:80
+kubectl port-forward -n tappilot svc/application-service 5001:8080
+kubectl port-forward -n tappilot svc/audit-service 5002:8080
+kubectl port-forward -n tappilot svc/card-service 5003:8080
+kubectl port-forward -n tappilot svc/rewards-service 5004:8080
+```
+
+Open [http://localhost:5173](http://localhost:5173) after port-forwards are running.
+
+Clean up: `kubectl delete namespace tappilot`
+
+### Kubernetes limitations
+
+- With Colima’s default **Docker runtime**, locally built images are shared with k3s automatically — no `k3s ctr import` step.
+- Frontend API and module-federation URLs are still **build-time** settings — port-forward ports `5173`–`5175` and `5001`–`5004` match the default image build args.
+- SQL Server and RabbitMQ use **ephemeral** `emptyDir` volumes in Kubernetes manifests.
+- Ingress on `localhost` is optional; Colima/k3s Traefik may need an extra port-forward. Module federation remotes are unreliable through ingress without rebuilding frontend images.
+- `DecisionEngineService` has no HTTP health probes in Kubernetes yet.
 
 ## Build and run services (local .NET)
 
@@ -494,6 +565,7 @@ docs/
   micro-frontends.md
 docker-compose.yml
 .dockerignore
+deploy/k8s/
 src/backend/*/Dockerfile
 src/frontend/*/Dockerfile
 README.md
@@ -504,8 +576,7 @@ README.md
 Future phases will add:
 
 - `mfe-support` and additional micro frontends
-- Kubernetes deployment manifests
-- Azure deployment
+- Helm charts and Azure/AKS deployment
 
 
 ## Known limitations of the Docker setup

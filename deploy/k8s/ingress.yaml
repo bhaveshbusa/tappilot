@@ -1,0 +1,70 @@
+# Module federation remotes and some API paths are easier to reach with port-forward
+# (see deploy/k8s/README.md). Paths below match ASP.NET controller routes directly.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tappilot-web
+  namespace: tappilot
+  labels:
+    app.kubernetes.io/part-of: tappilot
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web-shell
+                port:
+                  number: 80
+---
+# Optional API ingress. Rewards shares the /customers prefix with CardService,
+# so ingress cannot route both cleanly — use port-forward for rewards.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tappilot-api
+  namespace: tappilot
+  labels:
+    app.kubernetes.io/part-of: tappilot
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: localhost
+      http:
+        paths:
+          - path: /applications
+            pathType: Prefix
+            backend:
+              service:
+                name: application-service
+                port:
+                  number: 8080
+          - path: /audit
+            pathType: Prefix
+            backend:
+              service:
+                name: audit-service
+                port:
+                  number: 8080
+          - path: /cards
+            pathType: Prefix
+            backend:
+              service:
+                name: card-service
+                port:
+                  number: 8080
+          - path: /customers
+            pathType: Prefix
+            backend:
+              service:
+                name: card-service
+                port:
+                  number: 8080
