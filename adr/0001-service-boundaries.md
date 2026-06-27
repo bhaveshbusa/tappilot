@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -12,7 +12,6 @@ TapPilot models an SME fintech platform with multiple business capabilities:
 - Decisioning
 - Cards
 - Rewards
-- Support
 - Audit
 
 For a real early-stage product, a modular monolith might be simpler and faster.
@@ -27,10 +26,11 @@ Split the backend into capability-oriented services:
 - DecisionEngineService
 - CardService
 - RewardsService
-- SupportService
 - AuditService
 
 Each service owns its own data and does not directly access another service's database.
+
+**Out of scope (future):** SupportService was considered in early planning but is not implemented.
 
 ## Consequences
 
@@ -47,3 +47,7 @@ Negative:
 - Eventual consistency
 - More local development setup
 - More boilerplate than a modular monolith
+
+## Implementation notes
+
+All five services listed above are implemented with separate SQL Server databases. Shared code lives in `TapPilot.Contracts` and `TapPilot.ServiceDefaults` only — not as deployable services.

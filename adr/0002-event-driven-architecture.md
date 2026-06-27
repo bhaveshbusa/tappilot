@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -16,9 +16,9 @@ A synchronous chain of HTTP calls would tightly couple services.
 
 Use events and a message broker.
 
-Local development uses RabbitMQ with MassTransit.
+Local development uses **RabbitMQ with MassTransit**.
 
-Cloud deployment can later use Azure Service Bus.
+Shared registration lives in `TapPilot.ServiceDefaults` (`AddTapPilotMassTransit`).
 
 ## Consequences
 
@@ -36,9 +36,23 @@ Negative:
 - Harder debugging
 - Need audit/correlation IDs
 
+## Implementation notes
 
-## Additional note: consumer endpoint naming
+Integration events are defined in `TapPilot.Contracts/Events/`. Consumers use check-before-insert idempotency with unique business keys. AuditService records all events for traceability.
 
-When multiple services consume the same published event, each service must use a distinct receive endpoint/queue name.
+## Lesson learned: consumer endpoint naming
 
-Using the same endpoint name causes the services to compete for messages on the same queue. That is useful for scaling multiple instances of the same consumer, but incorrect when different services each need their own copy of an event.
+When multiple services consume the same published event, each service must use a **distinct receive endpoint/queue name**.
+
+Using the same endpoint name causes the services to compete for messages on the same queue. That is correct for scaling multiple instances of the **same** consumer, but incorrect when **different** services each need their own copy of an event.
+
+Example implemented in code: `ApplicationApproved` is consumed by both ApplicationService and CardService, each with an explicit endpoint name:
+
+- `application-service-application-approved`
+- `card-service-application-approved`
+
+Without this, only one service would receive each approval message.
+
+## Future (not implemented)
+
+Cloud deployment could later use Azure Service Bus or another managed broker. That migration is not part of the current scope.

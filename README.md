@@ -1,76 +1,195 @@
 # TapPilot
 
-TapPilot is a public portfolio project that demonstrates a small-business fintech platform built with C# / .NET, ASP.NET Core APIs, SQL Server, RabbitMQ, and MassTransit.
+**A portfolio microservices fintech demo** — SME credit applications, event-driven underwriting, virtual cards, cashback rewards, and an audit trail, built with .NET, React micro frontends, RabbitMQ, and Docker.
 
 This is a **demo and learning platform**, not a real credit or lending product. It does not perform real underwriting, credit checks, or payment processing.
 
-## Phase 3 scope
+## Why I built this
 
-Phase 3 adds virtual card creation and cashback rewards on top of event-driven underwriting:
+I wanted a public project that demonstrates how I would structure a small-business fintech platform as a **Lead Software Engineer** candidate: bounded microservices, asynchronous workflows, idempotent consumers, separate data stores, and a frontend that can scale by product area — without pretending to be production-ready.
 
-- `TapPilot.Contracts` — shared contracts and integration events
-- `TapPilot.ServiceDefaults` — shared ASP.NET Core defaults and MassTransit setup
-- `TapPilot.ApplicationService` — submit applications and track status updates
-- `TapPilot.DecisionEngineService` — consume submissions, apply rules, publish decisions
-- `TapPilot.CardService` — create virtual cards on approval, simulate transactions
-- `TapPilot.RewardsService` — calculate 1% cashback on captured transactions
-- `TapPilot.AuditService` — record and query the event timeline per application
+TapPilot is intentionally scoped to what I can run locally, explain in an interview, and evolve incrementally.
 
-Endpoints:
+## What the system does
 
-| Service | Endpoint | Purpose |
-|---------|----------|---------|
-| ApplicationService | `POST /applications` | Submit a new SME application |
-| ApplicationService | `GET /applications/{id}` | Retrieve an application by id |
-| CardService | `GET /customers/{customerId}/cards` | List cards for a customer |
-| CardService | `POST /cards/{cardId}/transactions/simulate` | Simulate a card transaction |
-| RewardsService | `GET /customers/{customerId}/rewards` | List cashback rewards for a customer |
-| AuditService | `GET /audit/applications/{applicationId}` | Audit timeline for an application |
-| All APIs | `GET /health` | Service health check |
+1. A business submits a **credit application** (company details, revenue, requested limit).
+2. **DecisionEngineService** evaluates rule-based underwriting and publishes Approved, Rejected, or ManualReview.
+3. On approval, **CardService** creates a **virtual card** (one per application).
+4. The user can **simulate a card transaction**; **RewardsService** posts **1% cashback**.
+5. **AuditService** records every integration event for a queryable timeline.
 
-In this demo, `customerId` is the same as `applicationId` (one customer per approved application).
+In this demo, `customerId` equals `applicationId` (one customer per approved application).
 
-## Phase 4A scope
+## Architecture overview
 
-Phase 4A adds a minimal React micro-frontend setup for onboarding:
+```mermaid
+flowchart TB
+    subgraph Frontend["Frontend (Module Federation)"]
+        Shell["web-shell<br/>host + routing"]
+        Onboarding["mfe-onboarding<br/>apply + status"]
+        Spend["mfe-spend<br/>cards + rewards"]
+        SharedUI["shared-ui<br/>components"]
+        Shell --> Onboarding
+        Shell --> Spend
+        Onboarding --> SharedUI
+        Spend --> SharedUI
+    end
 
-- `web-shell` — host application with layout, navigation, and routing
-- `mfe-onboarding` — remote micro frontend for application submission and status lookup
-- `shared-ui` — reusable UI components shared by the shell and onboarding MFE
+    subgraph Backend["Backend (.NET microservices)"]
+        AppSvc["ApplicationService<br/>POST/GET applications"]
+        Decision["DecisionEngineService<br/>underwriting worker"]
+        CardSvc["CardService<br/>cards + transactions"]
+        RewardsSvc["RewardsService<br/>cashback ledger"]
+        AuditSvc["AuditService<br/>event timeline"]
+    end
 
-The shell loads onboarding pages via Vite module federation. Kubernetes and authentication are not implemented yet.
+    subgraph Infra["Infrastructure"]
+        SQL[(SQL Server<br/>one DB per service)]
+        RMQ[(RabbitMQ<br/>MassTransit)]
+    end
 
-## Phase 4B scope
+    Onboarding -->|HTTP| AppSvc
+    Spend -->|HTTP| CardSvc
+    Spend -->|HTTP| RewardsSvc
+    Spend -->|HTTP| AppSvc
 
-Phase 4B adds the Spend & Rewards micro frontend:
+    AppSvc --> SQL
+    Decision --> SQL
+    CardSvc --> SQL
+    RewardsSvc --> SQL
+    AuditSvc --> SQL
 
-- `mfe-spend` — remote micro frontend for card lookup, transaction simulation, and rewards ledger
-- `web-shell` — loads both onboarding and spend remotes; navigation includes Spend & Rewards (`/spend`)
+    AppSvc <-->|events| RMQ
+    Decision <-->|events| RMQ
+    CardSvc <-->|events| RMQ
+    RewardsSvc <-->|events| RMQ
+    AuditSvc <-->|events| RMQ
+```
 
-See [docs/micro-frontends.md](docs/micro-frontends.md) for architecture details.
+See [docs/architecture.md](docs/architecture.md) for service boundaries, data ownership, and API reference.
 
-## Phase 5A scope
+## Tech stack
 
-Phase 5A dockerises all backend services and frontend apps so the full system can run from Docker Compose:
+| Layer | Technologies |
+|-------|--------------|
+| Backend | C# / .NET 10, ASP.NET Core, EF Core, MassTransit |
+| Messaging | RabbitMQ |
+| Data | SQL Server (separate database per service) |
+| Frontend | React, TypeScript, Vite, `@originjs/vite-plugin-federation` |
+| Containers | Docker, Docker Compose, nginx (frontend static assets) |
+| Orchestration | Plain Kubernetes manifests (local Colima/k3s) |
+| Testing | xUnit (underwriting rules, idempotent consumers) |
 
-- Dockerfiles for ApplicationService, DecisionEngineService, CardService, RewardsService, and AuditService
-- Dockerfiles for web-shell, mfe-onboarding, and mfe-spend (nginx-served static builds)
-- `docker-compose.yml` runs SQL Server, RabbitMQ, all backend services, and all frontend apps together
+## Current implemented scope
 
-Azure deployment and authentication are not implemented yet.
+**Backend services**
 
-## Phase 5B scope
+| Service | Role |
+|---------|------|
+| `TapPilot.Contracts` | Shared DTOs and integration events |
+| `TapPilot.ServiceDefaults` | Shared ASP.NET defaults and MassTransit setup |
+| `TapPilot.ApplicationService` | Submit applications; consume decision events |
+| `TapPilot.DecisionEngineService` | Rule-based underwriting worker |
+| `TapPilot.CardService` | Virtual cards on approval; simulate transactions |
+| `TapPilot.RewardsService` | 1% cashback on captured transactions |
+| `TapPilot.AuditService` | Append-only audit timeline per application |
 
-Phase 5B adds plain Kubernetes manifests under `deploy/k8s/` for running the full stack on **local Colima/k3s**:
+**Frontend**
 
-- Namespace, ConfigMap, and secrets example for local dev credentials
-- SQL Server and RabbitMQ Deployments (ClusterIP; ephemeral `emptyDir` data)
-- Deployments and Services for all backend APIs, the decision worker, and frontend apps
-- Traefik Ingress for optional localhost access (port-forward is recommended for frontends)
+| App | Role |
+|-----|------|
+| `web-shell` | Host layout, navigation, federated routing |
+| `mfe-onboarding` | Application submission and status lookup |
+| `mfe-spend` | Card lookup, transaction simulation, rewards ledger |
+| `shared-ui` | Shared React components |
 
-See [deploy/k8s/README.md](deploy/k8s/README.md) for build, apply, and troubleshooting steps.
+**Deployment**
 
-Helm, Azure/AKS, and CI/CD are not implemented yet.
+- `docker-compose.yml` — full local stack
+- `deploy/k8s/` — local Kubernetes manifests (Colima/k3s)
+
+**Not implemented:** authentication, SupportService, `mfe-support`, Azure/AKS, Helm, CI/CD.
+
+## How to demo
+
+Fastest path: `docker compose up -d --build`, then open [http://localhost:5173](http://localhost:5173).
+
+| Step | Where | What to do |
+|------|-------|------------|
+| 1. Apply for credit | **Apply** (`/apply`) | Submit with values that auto-approve: monthly revenue **30,000**, credit limit **5,000**, company age **24** months |
+| 2. Wait for approval | **Application Status** (`/application-status`) | Paste the returned application ID; refresh after a few seconds — status should become **Approved** |
+| 3. View card | **Spend & Rewards** (`/spend`) | Enter the application ID as customer ID → **Look up cards** |
+| 4. Simulate transaction | Same page | Merchant **AWS**, amount **100.00**, currency **GBP** → **Simulate transaction** |
+| 5. View cashback | Rewards ledger on same page | **Load rewards** — expect **1.00 GBP** (1% of 100) after a few seconds |
+| 6. View audit timeline | AuditService API | No UI yet — use Swagger at [http://localhost:5002/swagger](http://localhost:5002/swagger) or `GET /audit/applications/{applicationId}` |
+
+Underwriting rules and curl examples: [docs/event-flow.md](docs/event-flow.md).
+
+## Quick start
+
+### Docker Compose (recommended)
+
+```bash
+docker compose up -d --build
+```
+
+First startup may take a few minutes while SQL Server becomes healthy and services run migrations.
+
+| Service | URL |
+|---------|-----|
+| Web shell | [http://localhost:5173](http://localhost:5173) |
+| ApplicationService | [http://localhost:5001](http://localhost:5001) |
+| AuditService | [http://localhost:5002](http://localhost:5002) |
+| CardService | [http://localhost:5003](http://localhost:5003) |
+| RewardsService | [http://localhost:5004](http://localhost:5004) |
+| RabbitMQ UI | [http://localhost:15672](http://localhost:15672) (`guest` / `guest`) |
+
+Details: [docs/docker.md](docs/docker.md)
+
+### Local development (.NET + npm)
+
+**Prerequisites:** [.NET SDK 10](https://dotnet.microsoft.com/download), [Node.js 20+](https://nodejs.org/), Docker (for SQL Server and RabbitMQ).
+
+```bash
+# Infrastructure only
+docker compose up -d sqlserver rabbitmq
+
+# Backend (one terminal per service)
+dotnet restore src/backend/TapPilot.sln
+dotnet run --project src/backend/TapPilot.ApplicationService
+dotnet run --project src/backend/TapPilot.DecisionEngineService
+dotnet run --project src/backend/TapPilot.AuditService
+dotnet run --project src/backend/TapPilot.CardService
+dotnet run --project src/backend/TapPilot.RewardsService
+
+# Frontend
+cd src/frontend && npm install && npm run build --workspace=shared-ui
+cp mfe-onboarding/.env.example mfe-onboarding/.env
+cp mfe-spend/.env.example mfe-spend/.env
+npm run dev:onboarding   # terminal 1 — wait for first build
+npm run dev:spend        # terminal 2 — wait for first build
+npm run dev:shell        # terminal 3
+```
+
+Do not run Docker Compose full stack and local dev on the same ports at the same time.
+
+### Local Kubernetes (Colima + k3s)
+
+```bash
+colima start --kubernetes --cpu 4 --memory 8
+docker compose build
+cp deploy/k8s/secrets.example.yaml deploy/k8s/secrets.yaml
+kubectl apply -f deploy/k8s/namespace.yaml -f deploy/k8s/configmaps.yaml \
+  -f deploy/k8s/secrets.yaml -f deploy/k8s/sqlserver.yaml -f deploy/k8s/rabbitmq.yaml \
+  -f deploy/k8s/application-service.yaml -f deploy/k8s/decision-engine-service.yaml \
+  -f deploy/k8s/card-service.yaml -f deploy/k8s/rewards-service.yaml \
+  -f deploy/k8s/audit-service.yaml -f deploy/k8s/web-shell.yaml \
+  -f deploy/k8s/mfe-onboarding.yaml -f deploy/k8s/mfe-spend.yaml -f deploy/k8s/ingress.yaml
+kubectl port-forward -n tappilot svc/web-shell 5173:80
+# Also port-forward MFE remotes and APIs — see docs/kubernetes.md
+```
+
+Details: [docs/kubernetes.md](docs/kubernetes.md) and [deploy/k8s/README.md](deploy/k8s/README.md)
 
 ## Event flow
 
@@ -105,490 +224,88 @@ sequenceDiagram
     RewardsService->>RewardsService: Calculate 1% cashback
     RewardsService->>RabbitMQ: RewardPosted
     RabbitMQ->>AuditService: RewardPosted
-    Client->>CardService: GET /customers/{id}/cards
-    Client->>RewardsService: GET /customers/{id}/rewards
-    Client->>AuditService: GET /audit/applications/{id}
 ```
 
-### Underwriting rules
+Full event catalogue and rules: [docs/event-flow.md](docs/event-flow.md)
 
-DecisionEngineService evaluates each submission:
+## Micro frontend overview
 
-| Outcome | Rule |
-|---------|------|
-| **Approved** | Monthly revenue ≥ 20,000 **and** requested credit limit ≤ 25% of monthly revenue **and** company age ≥ 18 months |
-| **Rejected** | Monthly revenue < 5,000 **or** company age < 6 months |
-| **ManualReview** | Everything else |
+```mermaid
+flowchart LR
+    subgraph Browser
+        Shell["web-shell :5173"]
+    end
 
-Duplicate `ApplicationSubmitted` messages for the same application id are ignored (one decision per application).
+    subgraph Remotes["Federated remotes"]
+        OB["mfe-onboarding :5174<br/>remoteEntry.js"]
+        SP["mfe-spend :5175<br/>remoteEntry.js"]
+    end
 
-### Card and rewards rules
+    Shell -->|"import onboarding/*"| OB
+    Shell -->|"import spend/*"| SP
 
-- One virtual card is created per approved application (duplicate `ApplicationApproved` messages are ignored).
-- Cashback is calculated at **1%** of the transaction amount.
-- One reward ledger entry is created per transaction (duplicate `TransactionCaptured` messages are ignored).
-
-## Prerequisites
-
-- [.NET SDK 10.0](https://dotnet.microsoft.com/download) (this repo targets **.NET 10**)
-- [Node.js 20+](https://nodejs.org/) and npm for the frontend
-- [Docker](https://www.docker.com/) for local SQL Server and RabbitMQ
-
-Verify your SDK:
-
-```bash
-dotnet --version
+    OB --> AppAPI["ApplicationService :5001"]
+    SP --> CardAPI["CardService :5003"]
+    SP --> RewardsAPI["RewardsService :5004"]
 ```
 
-## Setup
-
-Clone the repository and restore dependencies:
-
-```bash
-git clone <your-repo-url>
-cd tappilot
-dotnet restore src/backend/TapPilot.sln
-```
-
-## Start local infrastructure
-
-For the **local .NET + npm dev workflow**, start only SQL Server and RabbitMQ:
-
-```bash
-docker compose up -d sqlserver rabbitmq
-```
-
-Services:
-
-| Service    | Purpose                                      | Port(s)              |
-|------------|----------------------------------------------|----------------------|
-| SQL Server | Application, decision, card, reward, audit DBs | `1433`           |
-| RabbitMQ   | MassTransit messaging                        | `5672`, `15672` (UI) |
-
-RabbitMQ management UI: [http://localhost:15672](http://localhost:15672) (default credentials: `guest` / `guest`).
-
-> **Security note:** The SQL Server SA password (`YourStrong!Passw0rd`) and RabbitMQ `guest` credentials are for **local development only**. Do not use them in production.
-
-Wait until containers are healthy:
-
-```bash
-docker compose ps
-```
-
-## Run with Docker Compose (full stack)
-
-To run the entire TapPilot stack in containers (backend APIs, frontend shell, and MFE remotes):
-
-```bash
-docker compose up -d --build
-```
-
-This builds and starts all services. First startup may take a few minutes while SQL Server becomes healthy and backend services run database migrations.
-
-| Service | URL | Purpose |
-|---------|-----|---------|
-| web-shell | [http://localhost:5173](http://localhost:5173) | Host app with federated routes |
-| mfe-onboarding | [http://localhost:5174](http://localhost:5174) | Onboarding remote (standalone) |
-| mfe-spend | [http://localhost:5175](http://localhost:5175) | Spend remote (standalone) |
-| ApplicationService | [http://localhost:5001](http://localhost:5001) | Applications API |
-| AuditService | [http://localhost:5002](http://localhost:5002) | Audit API |
-| CardService | [http://localhost:5003](http://localhost:5003) | Cards and transactions API |
-| RewardsService | [http://localhost:5004](http://localhost:5004) | Rewards API |
-| RabbitMQ UI | [http://localhost:15672](http://localhost:15672) | Message broker management |
-
-Swagger UI (Development):
-
-- ApplicationService: [http://localhost:5001/swagger](http://localhost:5001/swagger)
-- AuditService: [http://localhost:5002/swagger](http://localhost:5002/swagger)
-- CardService: [http://localhost:5003/swagger](http://localhost:5003/swagger)
-- RewardsService: [http://localhost:5004/swagger](http://localhost:5004/swagger)
-
-DecisionEngineService runs as a background worker (no HTTP port).
-
-### Rebuild Docker images
-
-Rebuild all images after code changes:
-
-```bash
-docker compose build
-```
-
-Rebuild and restart a single service:
-
-```bash
-docker compose build application-service
-docker compose up -d application-service
-```
-
-Force a clean rebuild (no cache):
-
-```bash
-docker compose build --no-cache
-```
-
-### Docker debugging commands
-
-Check container status:
-
-```bash
-docker compose ps
-```
-
-Follow logs for one service:
-
-```bash
-docker compose logs -f web-shell
-docker compose logs -f application-service
-docker compose logs -f decision-engine-service
-```
-
-Stop and remove containers (keeps volumes):
-
-```bash
-docker compose down
-```
-
-Stop and remove containers **and** volumes (fresh databases):
-
-```bash
-docker compose down -v
-```
-
-### Docker networking notes
-
-- Backend services connect to SQL Server and RabbitMQ using Docker Compose service names (`sqlserver`, `rabbitmq`), not `localhost`.
-- Frontend apps call backend APIs using browser-reachable URLs baked in at image build time (defaults: `http://localhost:5001`–`5004`).
-- Module federation remote entry URLs are also browser-reachable (`http://localhost:5174/assets/remoteEntry.js`, `http://localhost:5175/assets/remoteEntry.js`).
-- Local non-Docker dev (`npm run dev:shell`, etc.) is unchanged — use `.env` files as before.
-
-## Run with local Kubernetes (Colima + k3s)
-
-Phase 5B manifests deploy the same TapPilot stack to a local k3s cluster. This is a **learning setup**, not production infrastructure.
-
-**Quick start** (details in [deploy/k8s/README.md](deploy/k8s/README.md)):
-
-```bash
-# Colima with k3s
-colima start --kubernetes --cpu 4 --memory 8
-
-# Build images (same as Docker Compose — k3s uses them directly with Colima Docker runtime)
-docker compose build
-
-# Verify images are visible inside Colima (optional)
-colima ssh -- docker images | grep tappilot
-
-# Secrets + manifests (apply secrets.yaml, not secrets.example.yaml)
-cp deploy/k8s/secrets.example.yaml deploy/k8s/secrets.yaml
-kubectl apply -f deploy/k8s/namespace.yaml \
-  -f deploy/k8s/configmaps.yaml \
-  -f deploy/k8s/secrets.yaml \
-  -f deploy/k8s/sqlserver.yaml \
-  -f deploy/k8s/rabbitmq.yaml \
-  -f deploy/k8s/application-service.yaml \
-  -f deploy/k8s/decision-engine-service.yaml \
-  -f deploy/k8s/card-service.yaml \
-  -f deploy/k8s/rewards-service.yaml \
-  -f deploy/k8s/audit-service.yaml \
-  -f deploy/k8s/web-shell.yaml \
-  -f deploy/k8s/mfe-onboarding.yaml \
-  -f deploy/k8s/mfe-spend.yaml \
-  -f deploy/k8s/ingress.yaml
-
-# Status
-kubectl get pods -n tappilot
-
-# Recommended access: port-forward (matches baked-in frontend URLs)
-kubectl port-forward -n tappilot svc/web-shell 5173:80
-kubectl port-forward -n tappilot svc/mfe-onboarding 5174:80
-kubectl port-forward -n tappilot svc/mfe-spend 5175:80
-kubectl port-forward -n tappilot svc/application-service 5001:8080
-kubectl port-forward -n tappilot svc/audit-service 5002:8080
-kubectl port-forward -n tappilot svc/card-service 5003:8080
-kubectl port-forward -n tappilot svc/rewards-service 5004:8080
-```
-
-Open [http://localhost:5173](http://localhost:5173) after port-forwards are running.
-
-Clean up: `kubectl delete namespace tappilot`
-
-### Kubernetes limitations
-
-- With Colima’s default **Docker runtime**, locally built images are shared with k3s automatically — no `k3s ctr import` step.
-- Frontend API and module-federation URLs are still **build-time** settings — port-forward ports `5173`–`5175` and `5001`–`5004` match the default image build args.
-- SQL Server and RabbitMQ use **ephemeral** `emptyDir` volumes in Kubernetes manifests.
-- Ingress on `localhost` is optional; Colima/k3s Traefik may need an extra port-forward. Module federation remotes are unreliable through ingress without rebuilding frontend images.
-- `DecisionEngineService` has no HTTP health probes in Kubernetes yet.
-
-## Build and run services (local .NET)
-
-Build the solution:
-
-```bash
-dotnet build src/backend/TapPilot.sln
-```
-
-Run all five Phase 3 services (each in its own terminal):
-
-```bash
-dotnet run --project src/backend/TapPilot.ApplicationService
-dotnet run --project src/backend/TapPilot.DecisionEngineService
-dotnet run --project src/backend/TapPilot.AuditService
-dotnet run --project src/backend/TapPilot.CardService
-dotnet run --project src/backend/TapPilot.RewardsService
-```
-
-| Service | URL |
-|---------|-----|
-| ApplicationService | [http://localhost:5001](http://localhost:5001) |
-| AuditService | [http://localhost:5002](http://localhost:5002) |
-| CardService | [http://localhost:5003](http://localhost:5003) |
-| RewardsService | [http://localhost:5004](http://localhost:5004) |
-| DecisionEngineService | Worker (no HTTP port) |
-
-Swagger UI (Development):
-
-- ApplicationService: [http://localhost:5001/swagger](http://localhost:5001/swagger)
-- AuditService: [http://localhost:5002/swagger](http://localhost:5002/swagger)
-- CardService: [http://localhost:5003/swagger](http://localhost:5003/swagger)
-- RewardsService: [http://localhost:5004/swagger](http://localhost:5004/swagger)
-
-On startup, each service creates or migrates its database automatically.
-
-## Run frontend (Phase 4A / 4B)
-
-Install frontend dependencies (from the repo root):
-
-```bash
-cd src/frontend
-npm install
-npm run build --workspace=shared-ui
-```
-
-Configure environment files:
-
-```bash
-cp mfe-onboarding/.env.example mfe-onboarding/.env
-cp mfe-spend/.env.example mfe-spend/.env
-```
-
-Default backend URLs:
-
-- Onboarding → ApplicationService: `http://localhost:5001`
-- Spend → CardService: `http://localhost:5003`, RewardsService: `http://localhost:5004`
-
-Start remotes and the web shell in separate terminals. Remotes must be running before shell routes load:
-
-```bash
-# Terminal 1 — onboarding remote (port 5174)
-npm run dev:onboarding
-
-# Terminal 2 — spend remote (port 5175)
-npm run dev:spend
-
-# Terminal 3 — web shell host (port 5173)
-npm run dev:shell
-```
-
-Remotes use **build/watch + preview** — `@originjs/vite-plugin-federation` only generates `remoteEntry.js` at build time. Wait for each remote's first build to finish before opening shell routes. The shell can use the normal Vite dev server.
-
-| App | URL | Purpose |
-|-----|-----|---------|
-| web-shell | [http://localhost:5173](http://localhost:5173) | Home, navigation, federated routes |
-| web-shell | [http://localhost:5173/apply](http://localhost:5173/apply) | Submit an application |
-| web-shell | [http://localhost:5173/application-status](http://localhost:5173/application-status) | Look up application status |
-| web-shell | [http://localhost:5173/spend](http://localhost:5173/spend) | Cards, simulate spend, rewards ledger |
-| mfe-onboarding (standalone) | [http://localhost:5174](http://localhost:5174) | Dev/preview onboarding MFE directly |
-| mfe-spend (standalone) | [http://localhost:5175](http://localhost:5175) | Dev/preview spend MFE directly |
-
-For status updates after submission, ApplicationService and DecisionEngineService must be running. For cards and rewards, CardService and RewardsService must also be running.
-
-Build all frontend apps:
-
-```bash
-cd src/frontend
-npm run build
-```
-
-### Frontend troubleshooting
-
-| Issue | What to check |
-|-------|----------------|
-| Remote not loading | Use `npm run dev:onboarding` / `npm run dev:spend` (not plain `vite dev`). Wait for the initial build, then verify remote entry URLs return JavaScript, not HTML: [5174/assets/remoteEntry.js](http://localhost:5174/assets/remoteEntry.js), [5175/assets/remoteEntry.js](http://localhost:5175/assets/remoteEntry.js). Refresh the shell page. |
-| Backend URL not configured | Copy each MFE's `.env.example` to `.env`. Restart the affected dev server. |
-| CORS errors | ApplicationService, CardService, and RewardsService allow origins `http://localhost:5173`, `5174`, and `5175`. Restart backend services after pulling frontend changes. |
-| Status stays `Submitted` | Start DecisionEngineService so underwriting events are processed. |
-| No cards or rewards | Ensure the application was approved and CardService / RewardsService are running. Wait a few seconds after approval or transaction simulation for event processing. |
-
-## Run tests
+| Route | Remote | Page |
+|-------|--------|------|
+| `/apply` | onboarding | Submit application |
+| `/application-status` | onboarding | Look up status |
+| `/spend` | spend | Cards, simulate spend, rewards |
+
+Details: [docs/micro-frontends.md](docs/micro-frontends.md)
+
+## Tests
 
 ```bash
 dotnet test src/backend/TapPilot.sln
 ```
 
-## Example requests
+## Documentation
 
-### Submit an application (auto-approve)
+| Document | Contents |
+|----------|----------|
+| [docs/architecture.md](docs/architecture.md) | Service boundaries, databases, APIs |
+| [docs/event-flow.md](docs/event-flow.md) | Events, underwriting rules, idempotency |
+| [docs/micro-frontends.md](docs/micro-frontends.md) | Module federation setup and dev workflow |
+| [docs/docker.md](docs/docker.md) | Docker Compose usage and troubleshooting |
+| [docs/kubernetes.md](docs/kubernetes.md) | Local k8s deployment summary |
+| [docs/interview-notes.md](docs/interview-notes.md) | Concise talking points for interviews |
+| [docs/known-limitations.md](docs/known-limitations.md) | Honest scope and gaps |
+| [adr/](adr/) | Architecture decision records |
 
-```bash
-curl -X POST http://localhost:5001/applications \
-  -H "Content-Type: application/json" \
-  -d '{
-    "companyName": "Acme Consulting Ltd",
-    "companyNumber": "12345678",
-    "monthlyRevenue": 30000,
-    "requestedCreditLimit": 5000,
-    "companyAgeMonths": 24
-  }'
-```
+## Known limitations
 
-Example response:
+TapPilot is a portfolio demo, not production infrastructure. Highlights:
 
-```json
-{
-  "applicationId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "status": "Submitted"
-}
-```
+- No authentication or authorisation
+- Rule-based underwriting only (no external credit bureaus)
+- Simulated card transactions (no payment network)
+- Frontend API and remote URLs are **build-time** configuration
+- Audit timeline is API-only (no frontend page)
+- Local dev credentials only; `ASPNETCORE_ENVIRONMENT=Development` in Docker Compose
 
-Save the `applicationId` from the response — it is also the `customerId` for card and rewards queries.
+Full list: [docs/known-limitations.md](docs/known-limitations.md)
 
-### Check application status
+## What I learned
 
-After a few seconds (DecisionEngine processes the event):
+- **MassTransit endpoint naming:** when multiple services consume the same event, each needs a distinct receive endpoint/queue — otherwise consumers compete for messages instead of each getting a copy.
+- **Vite module federation:** `@originjs/vite-plugin-federation` emits `remoteEntry.js` at build time, so remotes need build/watch + preview in dev, not plain `vite dev`.
+- **Docker frontend images:** API base URLs and federation remote URLs are baked in at image build — changing hostnames or ports requires rebuilding frontend images.
+- **Eventual consistency:** the UI must tolerate short delays between submission, approval, card creation, and rewards.
+- **Idempotency at the database:** check-before-insert plus unique constraints and handling `DbUpdateException` on concurrent retries.
 
-```bash
-curl http://localhost:5001/applications/3fa85f64-5717-4562-b3fc-2c963f66afa6
-```
+## Future improvements
 
-Expected status: `Approved`, `Rejected`, or `ManualReview`.
-
-### Retrieve card (after approval)
-
-Wait a few seconds for CardService to process `ApplicationApproved`, then:
-
-```bash
-curl http://localhost:5003/customers/3fa85f64-5717-4562-b3fc-2c963f66afa6/cards
-```
-
-Save the card `id` from the response for the transaction step.
-
-### Simulate a transaction
-
-```bash
-curl -X POST http://localhost:5003/cards/3fa85f64-5717-4562-b3fc-2c963f66afa6/transactions/simulate \
-  -H "Content-Type: application/json" \
-  -d '{
-    "merchantName": "AWS",
-    "amount": 100.00,
-    "currency": "GBP"
-  }'
-```
-
-### Retrieve rewards
-
-After a few seconds (RewardsService processes `TransactionCaptured`):
-
-```bash
-curl http://localhost:5004/customers/3fa85f64-5717-4562-b3fc-2c963f66afa6/rewards
-```
-
-Expected reward amount: `1.00` GBP (1% of 100.00).
-
-### View audit timeline
-
-```bash
-curl http://localhost:5002/audit/applications/3fa85f64-5717-4562-b3fc-2c963f66afa6
-```
-
-Returns an ordered list of events (`ApplicationSubmitted`, decision event, `CardCreated`, `TransactionCaptured`, `RewardPosted` for an approved application with a simulated transaction).
-
-### Submit for manual review
-
-```bash
-curl -X POST http://localhost:5001/applications \
-  -H "Content-Type: application/json" \
-  -d '{
-    "companyName": "Beta Traders Ltd",
-    "companyNumber": "87654321",
-    "monthlyRevenue": 10000,
-    "requestedCreditLimit": 2000,
-    "companyAgeMonths": 12
-  }'
-```
-
-### Submit for rejection
-
-```bash
-curl -X POST http://localhost:5001/applications \
-  -H "Content-Type: application/json" \
-  -d '{
-    "companyName": "Startup Co",
-    "companyNumber": "11111111",
-    "monthlyRevenue": 3000,
-    "requestedCreditLimit": 500,
-    "companyAgeMonths": 24
-  }'
-```
-
-### Health checks
-
-```bash
-curl http://localhost:5001/health
-curl http://localhost:5002/health
-curl http://localhost:5003/health
-curl http://localhost:5004/health
-```
-
-## Solution structure
-
-```text
-src/backend/
-  TapPilot.sln
-  TapPilot.Contracts/
-    Events/
-  TapPilot.ServiceDefaults/
-  TapPilot.ApplicationService/
-  TapPilot.DecisionEngineService/
-  TapPilot.CardService/
-  TapPilot.RewardsService/
-  TapPilot.AuditService/
-  TapPilot.DecisionEngineService.Tests/
-  TapPilot.CardService.Tests/
-  TapPilot.RewardsService.Tests/
-src/frontend/
-  package.json
-  shared-ui/
-  mfe-onboarding/
-  mfe-spend/
-  web-shell/
-docs/
-  micro-frontends.md
-docker-compose.yml
-.dockerignore
-deploy/k8s/
-src/backend/*/Dockerfile
-src/frontend/*/Dockerfile
-README.md
-```
-
-## Roadmap
-
-Future phases will add:
-
-- `mfe-support` and additional micro frontends
-- Helm charts and Azure/AKS deployment
-
-
-## Known limitations of the Docker setup
-
-This Docker Compose setup is intended for local development and portfolio demonstration only.
-
-- Frontend configuration is currently build-time configuration. API base URLs and micro-frontend remote URLs are injected during the Vite build, so changing hostnames or ports requires rebuilding the frontend images.
-- Worker services such as `DecisionEngineService` do not yet expose HTTP health endpoints. Docker Compose checks infrastructure health, but deeper worker health checks would be needed for Kubernetes/production.
-- The Docker stack and local development stack use the same default ports, so they should not be run at the same time.
-- SQL Server and RabbitMQ credentials are local development credentials only.
-- CORS is configured for local frontend origins only.
-- APIs run with `ASPNETCORE_ENVIRONMENT=Development` in Docker Compose so Swagger remains available for debugging.
+- Authentication and authorisation (OIDC)
+- Support micro frontend and SupportService
+- Runtime frontend configuration (env injection at container start)
+- Outbox pattern and dead-letter monitoring
+- Observability (OpenTelemetry, structured correlation IDs in logs)
+- Helm charts and cloud deployment (if needed beyond local demo)
+- CI/CD pipeline and automated integration tests
 
 ## License
 
