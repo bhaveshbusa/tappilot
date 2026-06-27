@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- MSBuild out-of-proc nodes use named pipes; disable reuse to avoid hangs in sandboxes and some CI runners. -->
+    <MSBuildNodeReuse Condition="'$(MSBuildNodeReuse)' == ''">false</MSBuildNodeReuse>
+  </PropertyGroup>
+</Project>

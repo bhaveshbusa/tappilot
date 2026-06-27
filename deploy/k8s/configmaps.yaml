@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tappilot-config
+  namespace: tappilot
+  labels:
+    app.kubernetes.io/part-of: tappilot
+data:
+  ASPNETCORE_ENVIRONMENT: "Development"
+  ASPNETCORE_URLS: "http://+:8080"
+  RabbitMQ__Host: "rabbitmq"
+  # Frontend URLs are build-time (Vite) settings. Values below match the recommended
+  # port-forward workflow and the default docker compose build args.
+  VITE_API_BASE_URL: "http://localhost:5001"
+  VITE_CARD_API_BASE_URL: "http://localhost:5003"
+  VITE_REWARDS_API_BASE_URL: "http://localhost:5004"
+  VITE_APPLICATION_API_BASE_URL: "http://localhost:5001"
+  VITE_ONBOARDING_REMOTE: "http://localhost:5174/assets/remoteEntry.js"
+  VITE_SPEND_REMOTE: "http://localhost:5175/assets/remoteEntry.js"
+  # Ingress host used when rebuilding frontend images for single-host access (optional).
+  INGRESS_HOST: "localhost"
