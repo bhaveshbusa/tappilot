@@ -113,5 +113,6 @@ Docker Compose and local dev mode use the same default ports. Do not run both fu
 
 ## Related
 
+- [Running TapPilot](running.md) — all three run modes in one place
 - [Kubernetes](kubernetes.md) — same images deployed to local k3s
 - [Known limitations](known-limitations.md) — full gap list

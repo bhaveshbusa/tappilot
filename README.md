@@ -127,6 +127,8 @@ Underwriting rules and curl examples: [docs/event-flow.md](docs/event-flow.md).
 
 ## Quick start
 
+Full runbook for all three modes: **[docs/running.md](docs/running.md)** (local dev, Docker Compose, Kubernetes).
+
 ### Docker Compose (recommended)
 
 ```bash
@@ -144,7 +146,7 @@ First startup may take a few minutes while SQL Server becomes healthy and servic
 | RewardsService | [http://localhost:5004](http://localhost:5004) |
 | RabbitMQ UI | [http://localhost:15672](http://localhost:15672) (`guest` / `guest`) |
 
-Details: [docs/docker.md](docs/docker.md)
+Details: [docs/running.md](docs/running.md#2-docker-compose-mode) · [docs/docker.md](docs/docker.md)
 
 ### Local development (.NET + npm)
 
@@ -171,7 +173,7 @@ npm run dev:spend        # terminal 2 — wait for first build
 npm run dev:shell        # terminal 3
 ```
 
-Do not run Docker Compose full stack and local dev on the same ports at the same time.
+Details: [docs/running.md](docs/running.md#1-local-dev-mode) · [docs/micro-frontends.md](docs/micro-frontends.md)
 
 ### Local Kubernetes (Colima + k3s)
 
@@ -189,7 +191,7 @@ kubectl port-forward -n tappilot svc/web-shell 5173:80
 # Also port-forward MFE remotes and APIs — see docs/kubernetes.md
 ```
 
-Details: [docs/kubernetes.md](docs/kubernetes.md) and [deploy/k8s/README.md](deploy/k8s/README.md)
+Details: [docs/running.md](docs/running.md#3-kubernetes-mode) · [docs/kubernetes.md](docs/kubernetes.md) · [deploy/k8s/README.md](deploy/k8s/README.md)
 
 ## Event flow
 
@@ -267,6 +269,7 @@ dotnet test src/backend/TapPilot.sln
 
 | Document | Contents |
 |----------|----------|
+| [docs/running.md](docs/running.md) | How to run: local dev, Docker Compose, Kubernetes |
 | [docs/architecture.md](docs/architecture.md) | Service boundaries, databases, APIs |
 | [docs/event-flow.md](docs/event-flow.md) | Events, underwriting rules, idempotency |
 | [docs/micro-frontends.md](docs/micro-frontends.md) | Module federation setup and dev workflow |

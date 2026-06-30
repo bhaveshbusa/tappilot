@@ -103,5 +103,6 @@ Step-by-step troubleshooting, image rebuild rollout, and ingress notes: [deploy/
 
 ## Related
 
+- [Running TapPilot](running.md) — all three run modes in one place
 - [ADR 0004 — Kubernetes deployment](../adr/0004-kubernetes-deployment.md)
 - [Docker](docker.md) — building the same images

@@ -117,6 +117,7 @@ Standalone mode includes its own minimal layout; federated mode renders inside t
 
 ## Related
 
+- [Running TapPilot](running.md) — local dev, Docker Compose, and Kubernetes
 - [ADR 0003 — Micro frontends](../adr/0003-micro-frontends.md)
 - [Docker](docker.md) — frontend image build args
 - [Known limitations](known-limitations.md) — build-time config constraint

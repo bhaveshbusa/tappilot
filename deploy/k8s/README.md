@@ -2,6 +2,8 @@
 
 Plain Kubernetes manifests for running the full TapPilot stack on local **Colima with k3s enabled**. This is a **learning setup**, not production-ready infrastructure.
 
+**Quick start:** see [docs/running.md](../../docs/running.md#3-kubernetes-mode). This README covers troubleshooting, image import, ingress, and rollout in detail.
+
 ## Prerequisites
 
 - [Colima](https://github.com/abiosoft/colima) with k3s enabled
